@@ -1,0 +1,13 @@
+{
+  "name": "P110 SmoothRide",
+  "short_name": "SmoothRide",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "description": "P110 優良駕駛：手機感測式乘車舒適度與派車品質紀錄系統",
+  "icons": [
+    { "src": "icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml" },
+    { "src": "icons/icon-512.svg", "sizes": "512x512", "type": "image/svg+xml" }
+  ]
+}

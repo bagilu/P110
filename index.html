@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>P110 SmoothRide｜優良駕駛</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hero">
+      <div class="brand-kicker">慈濟大學 經營管理學系｜好玩實驗室</div>
+      <h1>P110 優良駕駛</h1>
+      <p class="subtitle">手機感測式乘車舒適度與派車品質紀錄系統</p>
+      <p class="slogan">每一次平穩抵達，都是服務品質。</p>
+      <p class="en">P110 SmoothRide · A Smartphone-Based Ride Comfort and Dispatch Quality Recording System</p>
+    </header>
+
+    <main>
+      <section class="panel status-panel">
+        <div>
+          <p class="label">目前狀態</p>
+          <h2 id="statusText">尚未開始</h2>
+          <p id="sensorNote">請先允許手機動作感測器與定位權限。建議將手機固定在車架或車內固定位置。</p>
+        </div>
+        <div class="score-card">
+          <span class="score-label">舒適度</span>
+          <strong id="comfortScore">100</strong>
+          <span class="score-unit">/100</span>
+        </div>
+      </section>
+
+      <section class="grid two">
+        <div class="panel">
+          <h3>行程設定</h3>
+          <label>駕駛代號 <input id="driverCode" placeholder="例如 D001" /></label>
+          <label>車輛代號 <input id="vehicleCode" placeholder="例如 VAN-01" /></label>
+          <label>任務類型
+            <select id="missionType">
+              <option value="long_term_care">長照接送</option>
+              <option value="school_bus">校車</option>
+              <option value="medical_shuttle">醫療接駁</option>
+              <option value="campus_shuttle">校園接駁</option>
+              <option value="training">駕駛訓練</option>
+              <option value="demo">展示測試</option>
+            </select>
+          </label>
+          <label>手機固定方式
+            <select id="mountMode">
+              <option value="screen_up_top_forward">螢幕朝上，手機頂端朝車頭</option>
+              <option value="screen_up_top_backward">螢幕朝上，手機頂端朝車尾</option>
+              <option value="screen_up_top_left">螢幕朝上，手機頂端朝左側</option>
+              <option value="screen_up_top_right">螢幕朝上，手機頂端朝右側</option>
+              <option value="raw_demo">展示模式：直接使用手機 X/Y/Z</option>
+            </select>
+          </label>
+          <div class="button-row">
+            <button id="permissionBtn" class="secondary">啟用感測器</button>
+            <button id="calibrateBtn" class="secondary">校正靜止基準</button>
+          </div>
+          <div class="button-row">
+            <button id="startBtn" class="primary">開始紀錄</button>
+            <button id="stopBtn" class="danger" disabled>停止並產生報告</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>即時資料</h3>
+          <div class="metrics">
+            <div><span>速度</span><strong id="speedNow">--</strong><em>km/h</em></div>
+            <div><span>前後向</span><strong id="longAccel">0.00</strong><em>m/s²</em></div>
+            <div><span>左右向</span><strong id="latAccel">0.00</strong><em>m/s²</em></div>
+            <div><span>垂直震動</span><strong id="vertAccel">0.00</strong><em>m/s²</em></div>
+            <div><span>Jerk</span><strong id="jerkNow">0.00</strong><em>m/s³</em></div>
+            <div><span>取樣數</span><strong id="sampleCount">0</strong><em>筆</em></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3>本趟事件統計</h3>
+        <div class="event-grid">
+          <div><span>急加速</span><strong id="cntAccel">0</strong></div>
+          <div><span>急煞</span><strong id="cntBrake">0</strong></div>
+          <div><span>急轉／急切</span><strong id="cntTurn">0</strong></div>
+          <div><span>顛簸／路面</span><strong id="cntBump">0</strong></div>
+          <div><span>最高速度</span><strong id="maxSpeed">0</strong><em>km/h</em></div>
+          <div><span>最大 Jerk</span><strong id="maxJerk">0</strong><em>m/s³</em></div>
+        </div>
+      </section>
+
+      <section class="grid two">
+        <div class="panel chart-panel">
+          <h3>加速度即時波形</h3>
+          <canvas id="waveCanvas" width="900" height="300"></canvas>
+          <p class="hint">V1 原型只在手機端即時計算，不全程上傳原始高頻資料。</p>
+        </div>
+        <div class="panel">
+          <h3>事件紀錄</h3>
+          <div id="eventList" class="event-list empty">尚無事件。</div>
+        </div>
+      </section>
+
+      <section class="panel report-panel">
+        <h3>行程報告</h3>
+        <pre id="tripReport">尚未產生行程報告。</pre>
+        <div class="button-row">
+          <button id="downloadBtn" class="secondary" disabled>下載 JSON 報告</button>
+          <button id="clearBtn" class="secondary">清除畫面</button>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>Prototype V1 · Built for P110 SmoothRide. 本系統用於概念驗證；正式派車紀錄應發展為原生 App 或跨平台 App。</p>
+    </footer>
+  </div>
+
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

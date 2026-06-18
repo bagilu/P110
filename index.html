@@ -92,15 +92,40 @@
       </section>
 
       <section class="grid two">
+        <div class="panel chart-panel radar-panel">
+          <div class="panel-title-row">
+            <div>
+              <h3>乘坐衝擊雷達圖</h3>
+              <p class="mini-hint">上方＝煞車，下方＝加速，左右＝側向晃動；亮點越外圈代表衝擊越強。</p>
+            </div>
+            <span class="badge">Ride Impact Radar</span>
+          </div>
+          <div class="radar-wrap">
+            <canvas id="radarCanvas" width="760" height="560"></canvas>
+            <div class="z-impact-card">
+              <span>垂直衝擊</span>
+              <div class="z-bar-shell">
+                <div id="zBar" class="z-bar"></div>
+                <i class="z-line z-line-1"></i>
+                <i class="z-line z-line-2"></i>
+                <i class="z-line z-line-3"></i>
+              </div>
+              <strong id="zImpactValue">0.00</strong>
+              <em>m/s²</em>
+            </div>
+          </div>
+          <p class="hint">新亮點最明亮，近期殘影會漸淡；同一區域反覆出現會形成較大的模糊熱區。</p>
+        </div>
         <div class="panel chart-panel">
           <h3>加速度即時波形</h3>
           <canvas id="waveCanvas" width="900" height="300"></canvas>
           <p class="hint">V1 原型只在手機端即時計算，不全程上傳原始高頻資料。</p>
         </div>
-        <div class="panel">
-          <h3>事件紀錄</h3>
-          <div id="eventList" class="event-list empty">尚無事件。</div>
-        </div>
+      </section>
+
+      <section class="panel">
+        <h3>事件紀錄</h3>
+        <div id="eventList" class="event-list empty">尚無事件。</div>
       </section>
 
       <section class="panel report-panel">

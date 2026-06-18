@@ -18,6 +18,11 @@ const state = {
   events: [],
   eventCooldown: {},
   wave: [],
+  radar: {
+    points: [],
+    heat: new Map(),
+    lastDraw: 0
+  },
   geoWatchId: null,
   report: null
 };
@@ -131,6 +136,7 @@ function onMotion(event) {
 
   updateRealtimeDisplay();
   drawWave(mapped.long, mapped.lat, mapped.vert);
+  updateImpactRadar(mapped.long, mapped.lat, mapped.vert);
 
   if (state.recording) {
     state.samples += 1;
@@ -257,6 +263,8 @@ function resetTripRuntime() {
   state.maxSpeed = 0;
   state.maxJerk = 0;
   state.report = null;
+  state.radar.points = [];
+  state.radar.heat = new Map();
   $('comfortScore').textContent = '100';
   $('sampleCount').textContent = '0';
   $('maxSpeed').textContent = '0';
@@ -379,6 +387,8 @@ function downloadReport() {
 function clearScreen() {
   state.events = [];
   state.wave = [];
+  state.radar.points = [];
+  state.radar.heat = new Map();
   state.report = null;
   state.score = 100;
   $('comfortScore').textContent = '100';
@@ -388,7 +398,9 @@ function clearScreen() {
   updateCounters();
   renderEvents();
   drawWave(0,0,0);
+  drawImpactRadar(0,0,0);
 }
+
 
 function drawWave(long, lat, vert) {
   state.wave.push({ long, lat, vert });
@@ -430,6 +442,162 @@ function drawLine(ctx, values, w, h, color) {
   ctx.stroke();
 }
 
+
+function updateImpactRadar(long, lat, vert) {
+  const magnitude2d = Math.sqrt(long * long + lat * lat);
+  const thresholdToShow = 0.18;
+  if (magnitude2d > thresholdToShow || Math.abs(vert) > 0.45) {
+    const point = {
+      long,
+      lat,
+      vert,
+      magnitude: magnitude2d,
+      born: performance.now()
+    };
+    state.radar.points.push(point);
+    if (state.radar.points.length > 260) state.radar.points.shift();
+
+    const maxG = 4.5;
+    const nx = clamp(lat / maxG, -1, 1);
+    const ny = clamp(-long / maxG, -1, 1); // 煞車為上方，加速為下方
+    const gx = Math.round((nx + 1) * 12);
+    const gy = Math.round((ny + 1) * 12);
+    const key = `${gx}:${gy}`;
+    const old = state.radar.heat.get(key) || { x: nx, y: ny, count: 0, energy: 0, last: 0 };
+    old.count += 1;
+    old.energy += Math.min(6, magnitude2d);
+    old.last = performance.now();
+    state.radar.heat.set(key, old);
+    if (state.radar.heat.size > 120) {
+      const oldest = [...state.radar.heat.entries()].sort((a,b) => a[1].last - b[1].last)[0]?.[0];
+      if (oldest) state.radar.heat.delete(oldest);
+    }
+  }
+  drawImpactRadar(long, lat, vert);
+}
+
+function drawImpactRadar(long, lat, vert) {
+  const canvas = $('radarCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  const cx = w / 2;
+  const cy = h / 2;
+  const radius = Math.min(w, h) * 0.38;
+  const maxG = 4.5;
+  const now = performance.now();
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = 'rgba(2,6,23,0.96)';
+  ctx.fillRect(0, 0, w, h);
+
+  // 累積熱區：同一方向反覆出現會變成較大的模糊光暈。
+  for (const cell of state.radar.heat.values()) {
+    const age = Math.max(0, now - cell.last);
+    const decay = clamp(1 - age / 180000, 0.18, 1); // 三分鐘內保留較強熱度
+    const x = cx + cell.x * radius;
+    const y = cy + cell.y * radius;
+    const heatSize = clamp(10 + Math.sqrt(cell.energy) * 9, 12, 58);
+    const alpha = clamp(0.05 + Math.sqrt(cell.count) * 0.035, 0.05, 0.28) * decay;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, heatSize);
+    g.addColorStop(0, `rgba(56,189,248,${alpha})`);
+    g.addColorStop(0.45, `rgba(251,191,36,${alpha * 0.55})`);
+    g.addColorStop(1, 'rgba(56,189,248,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, heatSize, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 同心圓與十字線。
+  ctx.strokeStyle = 'rgba(148,163,184,.25)';
+  ctx.lineWidth = 2;
+  for (let i = 1; i <= 4; i++) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * i / 4, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(148,163,184,.28)';
+  ctx.beginPath(); ctx.moveTo(cx - radius, cy); ctx.lineTo(cx + radius, cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, cy - radius); ctx.lineTo(cx, cy + radius); ctx.stroke();
+
+  // 舒適區。
+  ctx.fillStyle = 'rgba(34,197,94,.08)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius * 0.28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(34,197,94,.22)';
+  ctx.stroke();
+
+  // 軸向標籤。
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 18px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('煞車', cx, cy - radius - 22);
+  ctx.fillText('加速', cx, cy + radius + 36);
+  ctx.textAlign = 'right';
+  ctx.fillText('左側向', cx - radius - 18, cy + 6);
+  ctx.textAlign = 'left';
+  ctx.fillText('右側向', cx + radius + 18, cy + 6);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(226,232,240,.55)';
+  ctx.font = '13px sans-serif';
+  ctx.fillText('Comfort Zone', cx, cy + 4);
+
+  // 近期殘影：越舊越淡。
+  const trailMs = 45000;
+  state.radar.points = state.radar.points.filter(p => now - p.born < trailMs || state.recording);
+  for (const p of state.radar.points) {
+    const age = now - p.born;
+    const alpha = clamp(1 - age / trailMs, 0.05, 0.62);
+    const nx = clamp(p.lat / maxG, -1, 1);
+    const ny = clamp(-p.long / maxG, -1, 1);
+    const x = cx + nx * radius;
+    const y = cy + ny * radius;
+    const dotR = clamp(3 + p.magnitude * 2.2, 3, 13);
+    ctx.fillStyle = `rgba(186,230,253,${alpha})`;
+    ctx.beginPath();
+    ctx.arc(x, y, dotR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 最新亮點。
+  const nx = clamp(lat / maxG, -1, 1);
+  const ny = clamp(-long / maxG, -1, 1);
+  const x = cx + nx * radius;
+  const y = cy + ny * radius;
+  const mag = Math.sqrt(long * long + lat * lat);
+  const pulse = 14 + Math.sin(now / 90) * 3;
+  ctx.fillStyle = 'rgba(255,255,255,.92)';
+  ctx.beginPath(); ctx.arc(x, y, clamp(4 + mag * 2.5, 4, 16), 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(56,189,248,.75)';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y, pulse, 0, Math.PI * 2); ctx.stroke();
+
+  // 強度圈標籤。
+  ctx.fillStyle = 'rgba(203,213,225,.78)';
+  ctx.font = '12px sans-serif';
+  ctx.textAlign = 'left';
+  ['輕微', '中等', '強烈', '嚴重'].forEach((label, i) => {
+    ctx.fillText(label, cx + 8, cy - radius * (i + 1) / 4 + 4);
+  });
+
+  updateZImpactBar(vert);
+}
+
+function updateZImpactBar(vert) {
+  const v = Math.abs(vert || 0);
+  const pct = clamp(v / 6 * 100, 0, 100);
+  const bar = $('zBar');
+  if (bar) {
+    bar.style.height = `${pct}%`;
+    bar.style.width = `${pct}%`;
+  }
+  const label = $('zImpactValue');
+  if (label) label.textContent = fmt(v);
+}
+
 $('permissionBtn').addEventListener('click', requestSensors);
 $('calibrateBtn').addEventListener('click', calibrate);
 $('startBtn').addEventListener('click', startTrip);
@@ -442,3 +610,4 @@ if ('serviceWorker' in navigator) {
 }
 
 drawWave(0,0,0);
+drawImpactRadar(0,0,0);
